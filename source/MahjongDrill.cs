@@ -57,7 +57,7 @@ public partial class MahjongGameManager
         public ReviewDecision decision;
     }
 
-    private static string DrillPath { get { return Path.Combine(Application.persistentDataPath, "drill.json"); } }
+    private static string DrillPath { get { return Path.Combine(DataFolder, "drill.json"); } }
 
     private void LoadDrill()
     {

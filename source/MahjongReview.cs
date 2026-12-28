@@ -300,7 +300,7 @@ public partial class MahjongGameManager
     private RectTransform reviewPanel, reviewSide; // reviewSide：いま描いている左か右の表
     private readonly List<GameObject> tableToggles = new List<GameObject>();
 
-    private static string ReviewFolder { get { return Path.Combine(Application.persistentDataPath, "review"); } }
+    private static string ReviewFolder { get { return Path.Combine(DataFolder, "review"); } }
     private static string ReviewPath(string paifuFile) { return Path.Combine(ReviewFolder, Path.GetFileName(paifuFile)); }
 
     // 検討済みなら結果を返す
