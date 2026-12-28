@@ -4,7 +4,7 @@
 
 Play, review, and re-solve your mistakes. **A riichi mahjong game that does it all on your phone** (Android, free, no ads).
 
-Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game right inside the app. Both play and review work offline. The app follows your phone's language; you can switch between Japanese and English in Settings > General. Voices are in Japanese only.
+Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game right inside the app. Both play and review work offline (the app only goes online to check for a new version, and you can turn that off). The app follows your phone's language; you can switch between Japanese and English in Settings > General. Voices are in Japanese only.
 
 | Move-by-move review | Replays and grades |
 |---|---|
@@ -27,6 +27,8 @@ The app has an illustrated guide: press "How to use" on the home screen.
 
 1. Download `janto.apk` from [Releases](../../releases) and open it
 2. If Android warns about unknown apps, allow it to continue
+
+When a new version is out, a notice appears on the home screen. Tap it to open this page, then install over the old version (your games are kept).
 
 For 64-bit phones and tablets with Android 8 or later. There is no iPhone version.
 Extra steps may be needed once Google's developer verification starts.
