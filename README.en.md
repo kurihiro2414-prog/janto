@@ -6,6 +6,12 @@ Play, review, and re-solve your mistakes. **A riichi mahjong game that does it a
 
 Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game right inside the app. Both play and review work offline. The app follows your phone's language; you can switch between Japanese and English in Settings > General. Voices are in Japanese only.
 
+| Move-by-move review | Replays and grades |
+|---|---|
+| ![](images/en_review4.jpg) | ![](images/en_review3.jpg) |
+| **Report** | **Make your own yaku** |
+| ![](images/en_report1.jpg) | ![](images/en_yaku4.jpg) |
+
 ## Features
 
 - **Play**: four-player and three-player mahjong, East-only or hanchan, five CPU levels from Easy to Miai
@@ -14,6 +20,8 @@ Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game
 - **Report**: match rate, mistake rate, weak spots by situation, and change over time
 - **Ask AI**: hand a move to the Claude, Gemini or ChatGPT app as text and get an explanation
 - **Yaku rules**: change the value of any yaku, or make your own
+
+The app has an illustrated guide: press "How to use" on the home screen.
 
 ## Install
 
