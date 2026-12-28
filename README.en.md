@@ -1,0 +1,52 @@
+# Janto (雀砥)
+
+[日本語](README.md)
+
+Play, review, and re-solve your mistakes. **A riichi mahjong game that does it all on your phone** (Android, free, no ads).
+
+Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game right inside the app. Both play and review work offline. The app follows your phone's language; you can switch between Japanese and English in Settings > General. Voices are in Japanese only.
+
+## Features
+
+- **Play**: four-player and three-player mahjong, East-only or hanchan, five CPU levels from Easy to Miai
+- **Review**: Miai's candidates and the loss for every move, plus a grade from S+ to E for each game
+- **Mistake drill**: re-solve only the moves you got wrong
+- **Report**: match rate, mistake rate, weak spots by situation, and change over time
+- **Ask AI**: hand a move to the Claude, Gemini or ChatGPT app as text and get an explanation
+- **Yaku rules**: change the value of any yaku, or make your own
+
+## Install
+
+1. Download `janto.apk` from [Releases](../../releases) and open it
+2. If Android warns about unknown apps, allow it to continue
+
+For 64-bit phones and tablets with Android 8 or later. There is no iPhone version.
+Extra steps may be needed once Google's developer verification starts.
+
+Your games are stored only on your phone. Before changing phones, export them from Settings > Data / Licenses.
+
+## Terms
+
+- This is a hobby project with no warranty. You are free to share screenshots and videos.
+- **You may not extract the audio files in the app and use them for anything other than this game.** Everyone who uses the app must follow this rule.
+- Janto is unofficial. It is not affiliated with the author of Miai, other mahjong games, or any AI company.
+- Please don't use it to get move advice during live games elsewhere.
+- Rather than re-uploading the APK, please link to this page.
+
+## Credits
+
+| What | Author / source | License |
+|---|---|---|
+| CPU and review model (unmodified) | Miai Mahjong by nanomena  https://riichi.miai.moe/ | [Miai Model License 1.0](licenses/miai_model.txt) |
+| Inference engine Mikiri (modified for phones) | [nanomena/mikiri](https://github.com/nanomena/mikiri) | [MIT](licenses/mikiri.txt) |
+| Review, report and drill logic | Miai Riichi Viewer (nanomena), Miai Scouter | [CPAL 1.0](source/LICENSE) ([source](source)) |
+| Tile images (modified) | [FluffyStuff/riichi-mahjong-tiles](https://github.com/FluffyStuff/riichi-mahjong-tiles) | CC0 1.0 |
+| Voice | VOICEVOX:黒沢冴白 | [Terms (Japanese)](https://www.virvoxproject.com/voicevoxの利用規約) |
+| Tile sounds | "打牌" by 稿屋 隆 ([OpenTracks](https://opentracks.com/se/detail/310)) | The sounds may not be redistributed on their own |
+| Fonts | BIZ UDPGothic, Yuji Boku | [SIL OFL 1.1](licenses/fonts.txt) |
+
+Source code outside the `source` folder is not published.
+
+## Bugs and requests
+
+Please open an [issue](../../issues). Your phone model and a screenshot help a lot.
