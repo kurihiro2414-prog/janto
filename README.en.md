@@ -18,10 +18,17 @@ Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game
 - **Review**: Miai's candidates and the loss for every move, plus a grade from S+ to E for each game
 - **Mistake drill**: re-solve only the moves you got wrong
 - **Report**: match rate, mistake rate, weak spots by situation, and change over time
-- **Ask AI**: hand a move to the Claude, Gemini or ChatGPT app as text and get an explanation
+- **Ask AI**: hand a move to the Claude, Gemini or ChatGPT app as text and get an explanation. You can also ask about every mistake in a game at once (about 2 minutes for 20 moves, so if you don't want to wait, look through your mistakes and ask only about the one you don't understand)
 - **Yaku rules**: change the value of any yaku, or make your own
 
 The app has an illustrated guide: press "How to use" on the home screen.
+
+## Rules
+
+The current rules are based on Mahjong Soul. The one difference is that 4 han 30 fu and 3 han 60 fu count as mangan (kiriage mangan).
+
+You can turn red fives on or off in Settings. In games played under Special Rules, you can also remove ippatsu or ura dora, change the value of any yaku, or make your own.
+More options, such as scoring rules, are planned for future versions.
 
 ## Install
 
