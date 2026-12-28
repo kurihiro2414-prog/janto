@@ -74,13 +74,21 @@ public static class Reviewer
     {
         var data = new ReviewData { date = game.date, engine = MiaiEngine.ModelName(game.sanma) + " " + MiaiEngine.Bot };
         YakuBook.ReviewThread = true;
-        try { return RunRounds(game, data, progress, stop); }
+        try { return RunRounds(game, 0, game.rounds.Count, data, progress, stop); }
         finally { YakuBook.ReviewThread = false; }
     }
 
-    private static ReviewData RunRounds(PaifuGame game, ReviewData data, Action<int> progress, Func<bool> stop)
+    // from局目から to局目の手前までを検討して、data に足す。途中でやめたら null
+    public static ReviewData RunRange(PaifuGame game, int from, int to, ReviewData data, Action<int> progress, Func<bool> stop)
     {
-        for (int r = 0; r < game.rounds.Count; r++)
+        YakuBook.ReviewThread = true;
+        try { return RunRounds(game, from, to, data, progress, stop); }
+        finally { YakuBook.ReviewThread = false; }
+    }
+
+    private static ReviewData RunRounds(PaifuGame game, int from, int to, ReviewData data, Action<int> progress, Func<bool> stop)
+    {
+        for (int r = from; r < to; r++)
         {
             progress(r);
             // 1局で扱えない場面が出ても、ほかの局には影響しないように局ごとに開く
@@ -350,7 +358,23 @@ public partial class MahjongGameManager
                         break;
                     }
                     int total = game.rounds.Count;
-                    data = await Task.Run(() => Reviewer.Run(game, r => reviewProgress = "検討中 " + (r + 1) + "/" + total + "局", () => reviewStop));
+                    Action<int> progress = r => reviewProgress = "検討中 " + (r + 1) + "/" + total + "局";
+                    int from = 0;
+                    LiveReview live;
+                    if (liveReviews.TryGetValue(file, out live))
+                    {
+                        // 対局中に済ませた局は、そのまま使う
+                        progress(Math.Min(live.queued, total - 1));
+                        try
+                        {
+                            await live.task;
+                            if (live.queued <= total) { data = live.data; from = live.queued; }
+                        }
+                        catch (Exception e) { Debug.LogWarning("裏の検討に失敗したので、最初から検討します: " + e.Message); }
+                        liveReviews.Remove(file);
+                    }
+                    if (data == null) data = await Task.Run(() => Reviewer.Run(game, progress, () => reviewStop));
+                    else if (from < total) data = await Task.Run(() => Reviewer.RunRange(game, from, total, data, progress, () => reviewStop));
                 }
                 if (reviewStop) return;
                 if (data != null && File.Exists(file))
