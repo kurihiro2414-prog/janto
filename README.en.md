@@ -25,10 +25,9 @@ The app has an illustrated guide: press "How to use" on the home screen.
 
 ## Rules
 
-The current rules are based on Mahjong Soul. The one difference is that 4 han 30 fu and 3 han 60 fu count as mangan (kiriage mangan).
+Standard games are based on Mahjong Soul. The one difference is that 4 han 30 fu and 3 han 60 fu count as mangan (kiriage mangan).
 
-You can turn red fives on or off in Settings. In games played under Special Rules, you can also remove ippatsu or ura dora, change the value of any yaku, or make your own.
-More options, such as scoring rules, are planned for future versions.
+In games played under Special Rules, you can remove red fives, ippatsu or ura dora, change the value of any yaku, or make your own. You can also change about 20 scoring and flow settings: starting points, uma and oka, noten payments, busting, dealer repeats, minimum han, wareme, yakitori and more (set separately for four and three players).
 
 ## Install
 
