@@ -70,9 +70,9 @@ public class ReviewData
 // 検討の計算。画面には触らないので別スレッドで動かす
 public static class Reviewer
 {
-    public static ReviewData Run(PaifuGame game, Action<int> progress, Func<bool> stop)
+    public static ReviewData Run(PaifuGame game, Action<int> progress, Func<bool> stop, string bot = MiaiEngine.Bot)
     {
-        var data = new ReviewData { date = game.date, engine = MiaiEngine.ModelName(game.sanma) + " " + MiaiEngine.Bot };
+        var data = new ReviewData { date = game.date, engine = MiaiEngine.ModelName(game.sanma) + " " + bot };
         YakuBook.ReviewThread = true;
         try { return RunRounds(game, 0, game.rounds.Count, data, progress, stop); }
         finally { YakuBook.ReviewThread = false; }
@@ -86,13 +86,16 @@ public static class Reviewer
         finally { YakuBook.ReviewThread = false; }
     }
 
+    // どちらのMiaiで採点した結果か
+    public static string BotOf(ReviewData data) { return data.engine != null && data.engine.EndsWith(" " + MiaiEngine.TopBot) ? MiaiEngine.TopBot : MiaiEngine.Bot; }
+
     private static ReviewData RunRounds(PaifuGame game, int from, int to, ReviewData data, Action<int> progress, Func<bool> stop)
     {
         for (int r = from; r < to; r++)
         {
             progress(r);
             // 1局で扱えない場面が出ても、ほかの局には影響しないように局ごとに開く
-            using (var session = new MiaiEngine.Session(PaifuGame.FromFirst(0, game.First(), game.finalScores.Length), !game.hanchan, game.sanma))
+            using (var session = new MiaiEngine.Session(PaifuGame.FromFirst(0, game.First(), game.finalScores.Length), !game.hanchan, game.sanma, BotOf(data)))
             {
                 try { ReviewRound(game, r, session, data, stop); }
                 catch (Exception e)
@@ -109,7 +112,8 @@ public static class Reviewer
     private static void ReviewRound(PaifuGame game, int index, MiaiEngine.Session session, ReviewData data, Func<bool> stop)
     {
         PaifuRound round = game.rounds[index];
-        var feeder = new MjaiFeeder(round, 0, game.red);
+        TableRule table = game.Table; // 持ち点やカンドラを変えたルールは、対局のときと同じ渡し方をする
+        var feeder = new MjaiFeeder(round, 0, game.red, table.start - TableRule.Standard(game.sanma).start, table.kanDora == 1);
         var events = new List<string> { "{\"type\":\"start_game\"}", feeder.Start() };
         var hand = round.hands.GetRange(0, 13);
         int turn = 1, calls = 0;
@@ -168,7 +172,7 @@ public static class Reviewer
     // 本家と同じ数え方：リーチは宣言牌をまとめて1つの候補にし、宣言牌選びは別の判断として数える
     private static void AddDecision(PaifuGame game, int index, int at, MiaiReply reply, ReviewData data, ReviewDecision d)
     {
-        float unit = reply.temperature * MiaiEngine.PtPerUnit(game.sanma);
+        float unit = reply.temperature * MiaiEngine.PtPerUnit(game.sanma, BotOf(data));
         var normal = reply.top_k.Where(o => o.mjai.type != "reach_dahai").ToList();
         var declare = reply.top_k.Where(o => o.mjai.type == "reach_dahai").ToList();
 
@@ -260,7 +264,7 @@ public static class Reviewer
     private static int FindAnswer(List<ReviewOption> options, List<PaifuEvent> events, int at, List<string> results, bool red)
     {
         int i = at + 1;
-        while (i < events.Count && events[i].type == "riichi") i++;
+        while (i < events.Count && (events[i].type == "riichi" || events[i].type == "flower")) i++;
         int pass = options.FindIndex(o => o.type == "none");
         if (i >= events.Count)
         {
@@ -296,7 +300,10 @@ public partial class MahjongGameManager
 
     private static readonly Color BadColor = new Color(1f, 0.72f, 0.35f, 1f), MajorColor = new Color(1f, 0.42f, 0.38f, 1f);
 
-    private readonly List<string> reviewQueue = new List<string>(); // 検討待ちの牌譜（先頭が検討中）
+    private readonly List<string> reviewQueue = new List<string>(); // 検討待ち（先頭が検討中）。ReviewKey の形
+    private string replayBot = MiaiEngine.Bot;  // 再生画面で見ている方
+    private string wantedBot;                   // 押して、結果を待っている方
+    private static readonly Color TopColor = new Color(0.66f, 0.17f, 0.17f, 1f), SafeColor = new Color(0.14f, 0.47f, 0.27f, 1f);
     private readonly Dictionary<string, ReviewData> reviewCache = new Dictionary<string, ReviewData>();
     private volatile string reviewProgress = "";
     private volatile bool reviewStop;
@@ -309,13 +316,19 @@ public partial class MahjongGameManager
     private readonly List<GameObject> tableToggles = new List<GameObject>();
 
     private static string ReviewFolder { get { return Path.Combine(DataFolder, "review"); } }
-    private static string ReviewPath(string paifuFile) { return Path.Combine(ReviewFolder, Path.GetFileName(paifuFile)); }
+    private static string TopReviewFolder { get { return Path.Combine(DataFolder, "review_a"); } }
+    // C（ラス回避）の結果はこれまでの場所、A（トップ取り）は別のフォルダ
+    private static string ReviewPath(string paifuFile, string bot = MiaiEngine.Bot)
+    {
+        return Path.Combine(bot == MiaiEngine.TopBot ? TopReviewFolder : ReviewFolder, Path.GetFileName(paifuFile));
+    }
+    private static string ReviewKey(string paifuFile, string bot) { return bot == MiaiEngine.TopBot ? paifuFile + "|" + bot : paifuFile; }
 
     // 検討済みなら結果を返す
-    private ReviewData LoadReview(string paifuFile)
+    private ReviewData LoadReview(string paifuFile, string bot = MiaiEngine.Bot)
     {
         if (!Reviewable(paifuFile)) return null;
-        string path = ReviewPath(paifuFile);
+        string path = ReviewPath(paifuFile, bot);
         ReviewData data;
         if (reviewCache.TryGetValue(path, out data)) return data;
         if (!File.Exists(path) || !File.Exists(paifuFile)) return null;
@@ -329,10 +342,11 @@ public partial class MahjongGameManager
         return data;
     }
 
-    private void RequestReview(string paifuFile)
+    private void RequestReview(string paifuFile, string bot = MiaiEngine.Bot)
     {
-        if (reviewQueue.Contains(paifuFile)) return;
-        reviewQueue.Add(paifuFile);
+        string key = ReviewKey(paifuFile, bot);
+        if (reviewQueue.Contains(key)) return;
+        reviewQueue.Add(key);
         RunNextReview();
     }
 
@@ -345,7 +359,9 @@ public partial class MahjongGameManager
         {
             while (reviewQueue.Count > 0 && !reviewStop)
             {
-                string file = reviewQueue[0];
+                string key = reviewQueue[0];
+                int cut = key.IndexOf('|');
+                string file = cut < 0 ? key : key.Substring(0, cut), bot = cut < 0 ? MiaiEngine.Bot : key.Substring(cut + 1);
                 PaifuGame game = LoadPaifu(file);
                 ReviewData data = null;
                 if (game != null)
@@ -361,7 +377,7 @@ public partial class MahjongGameManager
                     Action<int> progress = r => reviewProgress = "検討中 " + (r + 1) + "/" + total + "局";
                     int from = 0;
                     LiveReview live;
-                    if (liveReviews.TryGetValue(file, out live))
+                    if (bot == MiaiEngine.Bot && liveReviews.TryGetValue(file, out live)) // 裏の検討は C
                     {
                         // 対局中に済ませた局は、そのまま使う
                         progress(Math.Min(live.queued, total - 1));
@@ -373,15 +389,15 @@ public partial class MahjongGameManager
                         catch (Exception e) { Debug.LogWarning("裏の検討に失敗したので、最初から検討します: " + e.Message); }
                         liveReviews.Remove(file);
                     }
-                    if (data == null) data = await Task.Run(() => Reviewer.Run(game, progress, () => reviewStop));
+                    if (data == null) data = await Task.Run(() => Reviewer.Run(game, progress, () => reviewStop, bot));
                     else if (from < total) data = await Task.Run(() => Reviewer.RunRange(game, from, total, data, progress, () => reviewStop));
                 }
                 if (reviewStop) return;
                 if (data != null && File.Exists(file))
                 {
-                    Directory.CreateDirectory(ReviewFolder);
-                    File.WriteAllText(ReviewPath(file), JsonUtility.ToJson(data));
-                    reviewCache[ReviewPath(file)] = data;
+                    Directory.CreateDirectory(Path.GetDirectoryName(ReviewPath(file, bot)));
+                    File.WriteAllText(ReviewPath(file, bot), JsonUtility.ToJson(data));
+                    reviewCache[ReviewPath(file, bot)] = data;
                 }
                 reviewQueue.RemoveAt(0);
             }
@@ -432,13 +448,12 @@ public partial class MahjongGameManager
     }
 
     // ---- 検討できる対局 ----
-    // 普通のルールで、相手がMiaiの対局だけ。できないときは理由を返す
+    // どのルール、どの相手の対局でもできる。できないのは、積み込めるデバッグの対局だけ（理由を返す）
+    // Miaiは普通のルールの打ち方なので、変えたルールでは目安。扱えない局は飛ばす
     private static string ReviewBlock(PaifuGame g)
     {
         if (g.debug) return "デバッグ";
-        if (g.rules == 2) return "特殊ルール";
-        if (g.rules != 1) return "ルールの記録がない牌譜";
-        return g.level == MahjongAI.LevelNames[MahjongAI.LevelNames.Length - 1] ? "" : "相手がMiaiではない";
+        return "";
     }
 
     private readonly Dictionary<string, bool> reviewable = new Dictionary<string, bool>();
@@ -554,10 +569,8 @@ public partial class MahjongGameManager
             }
             else if (MiaiInstalled(replayGame.sanma) && replayFile != null)
             {
-                bool waiting = reviewQueue.Contains(replayFile);
-                Image button = MenuButton(reviewPanel, waiting ? "検討中…" : "Miaiで検討", new Vector2(850f, 395f), new Vector2(200f, 64f),
-                                          waiting ? MenuGray : MenuOrange, () => { RequestReview(replayFile); DrawReview(); });
-                button.GetComponentInChildren<Text>().fontSize = 26;
+                BotButton(reviewPanel, MiaiEngine.TopBot, new Vector2(850f, 402f), new Vector2(200f, 60f), 26);
+                BotButton(reviewPanel, MiaiEngine.Bot, new Vector2(850f, 334f), new Vector2(200f, 60f), 26);
             }
             return;
         }
@@ -571,13 +584,16 @@ public partial class MahjongGameManager
         reviewSide = SideGroup(reviewPanel, new Vector2(850f, 160f), -10f, 1.28f);
         if (!Touch) reviewSide.anchoredPosition = new Vector2(0f, -65f); // 右上の「終了」を空ける
         Panel(new Vector2(850f, 160f), new Vector2(204f, 700f));
-        PanelText("Miai", new Vector2(850f, 485f), 26, HomeGold);
+        // いま見ている方は色つき。もう一方は、押すと解析して切り替わる
+        BotButton(reviewSide, MiaiEngine.TopBot, new Vector2(800f, 485f), new Vector2(96f, 42f), 18);
+        BotButton(reviewSide, MiaiEngine.Bot, new Vector2(900f, 485f), new Vector2(96f, 42f), 18);
         ReviewDecision now = round.FirstOrDefault(d => d.step == replayStep);
         if (now != null) DrawOptions(reviewSide, now, new Vector2(850f, 440f), 9);
         else PanelText("（判断する場面では\nありません）", new Vector2(850f, 400f), 18, new Color(1f, 1f, 1f, 0.6f));
 
         var judged = replayReview.decisions.Where(d => d.Judged).ToList();
         string grade = judged.Count == 0 ? "-" : Grade(judged.Average(d => d.Loss), judged.Count, replayGame.sanma);
+        if (replayReview.skipped > 0) PanelText(replayReview.skipped + "局は解析できず", new Vector2(850f, -205f), 15, Muted);
         PanelText("この対局", new Vector2(815f, 6f), 19, Color.white, 84f);
         Rich(reviewSide, new Vector2(862f, 8f), grade, 38, GradeColor(grade), TextAnchor.MiddleLeft);
         PanelText(ReviewSummary(replayReview.decisions).Replace("　", "\n"), new Vector2(850f, -46f), 19, Color.white);
@@ -678,6 +694,36 @@ public partial class MahjongGameManager
         t.color = color;
     }
 
+    private void BotButton(Transform parent, string bot, Vector2 position, Vector2 size, int fontSize)
+    {
+        bool top = bot == MiaiEngine.TopBot, shown = replayReview != null && replayBot == bot;
+        bool waiting = replayFile != null && reviewQueue.Contains(ReviewKey(replayFile, bot));
+        Color color = top ? TopColor : SafeColor;
+        if (replayReview != null && !shown) color = Color.Lerp(color, new Color(0.16f, 0.16f, 0.18f, 1f), 0.6f);
+        string label = waiting ? "解析中…" : top ? "Aで解析" : "Cで解析";
+        MenuButton(parent, label, position, size, color, () => PickBot(bot)).GetComponentInChildren<Text>().fontSize = fontSize;
+    }
+
+    // 結果があればそちらに切り替え、なければ解析する
+    private void PickBot(string bot)
+    {
+        ReviewData data = LoadReview(replayFile, bot);
+        if (data != null)
+        {
+            replayBot = bot;
+            wantedBot = null;
+            replayReview = data;
+            badShown = "";
+        }
+        else
+        {
+            wantedBot = bot;
+            reviewError = null;
+            RequestReview(replayFile, bot);
+        }
+        ShowStep(replayStep);
+    }
+
     private void SmallButton(string label, Vector2 position, UnityEngine.Events.UnityAction onClick)
     {
         MenuButton(reviewSide, label, position, new Vector2(186f, 46f), MenuOrange, onClick).GetComponentInChildren<Text>().fontSize = 22;
@@ -732,13 +778,16 @@ public partial class MahjongGameManager
     {
         while (replaying)
         {
-            if (replayReview == null && replayFile != null)
+            string bot = wantedBot ?? MiaiEngine.Bot; // 押していなければ、対局のあとの自動の分（C）
+            if ((wantedBot != null || replayReview == null) && replayFile != null && !reviewQueue.Contains(ReviewKey(replayFile, bot)))
             {
-                bool done = !reviewQueue.Contains(replayFile);
-                ReviewData data = done ? LoadReview(replayFile) : null;
+                ReviewData data = LoadReview(replayFile, bot);
                 if (data != null)
                 {
+                    replayBot = bot;
+                    wantedBot = null;
                     replayReview = data;
+                    badShown = "";
                     ShowStep(replayStep);
                 }
             }

@@ -224,7 +224,6 @@ public partial class MahjongGameManager
     private void StartDrill(List<DrillQuestion> questions)
     {
         if (questions.Count == 0) return;
-        StopHome();
         drillResults = null;
         homeReport.gameObject.SetActive(false);
         homePanel.gameObject.SetActive(false);

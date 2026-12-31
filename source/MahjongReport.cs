@@ -77,11 +77,21 @@ public partial class MahjongGameManager
         return list;
     }
 
+    // レポートとドリルの成績は、段位戦ルールの対局だけで数える（違うルールの打ち方を混ぜない）
+    private static readonly Dictionary<string, bool> ranked = new Dictionary<string, bool>();
+    private static bool RankedGame(string paifuFile)
+    {
+        bool ok;
+        if (ranked.TryGetValue(paifuFile, out ok)) return ok;
+        PaifuGame game = LoadPaifu(paifuFile);
+        return ranked[paifuFile] = game != null && game.rules == 1 && !game.net;
+    }
+
     private static List<string> ReviewedFiles()
     {
         if (!Directory.Exists(ReviewFolder)) return new List<string>();
         return Directory.GetFiles(ReviewFolder, "*.json").OrderByDescending(f => f)
-            .Select(f => Path.Combine(PaifuFolder, Path.GetFileName(f))).Where(File.Exists).ToList();
+            .Select(f => Path.Combine(PaifuFolder, Path.GetFileName(f))).Where(f => File.Exists(f) && RankedGame(f)).ToList();
     }
 
     private void BuildReport()
@@ -195,7 +205,7 @@ public partial class MahjongGameManager
         if (scoutGames.Count == 0)
         {
             ReportText((reportSanma ? "三麻は、" : "") + "まだ検討した対局がありません", new Vector2(0f, 40f), new Vector2(1200f, 60f), 36, Color.white);
-            ReportText("普通のルールでMiaiと打った対局が、検討のあとここに入ります", new Vector2(0f, -30f), new Vector2(1400f, 50f), 26, Faint);
+            ReportText("段位戦ルールの対局を「Cで解析」すると、ここに入ります", new Vector2(0f, -30f), new Vector2(1400f, 50f), 26, Faint);
             return;
         }
 
