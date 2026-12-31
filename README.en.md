@@ -4,7 +4,7 @@
 
 Play, review, and re-solve your mistakes. **A riichi mahjong game that does it all on your phone** (Android, free, no ads).
 
-Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game right inside the app. Both play and review work offline (the app only goes online to check for a new version, and you can turn that off). The app follows your phone's language; you can switch between Japanese and English in Settings > General. Voices are in Japanese only.
+Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game right inside the app. Both play and review work offline (it only goes online to check for a new version, and you can turn that off; local play talks to devices on the same network). The app follows your phone's language; you can switch between Japanese and English in Settings > General. Voices are in Japanese only.
 
 | Move-by-move review | Replays and grades |
 |---|---|
@@ -14,7 +14,9 @@ Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game
 
 ## Features
 
-- **Play**: four-player and three-player mahjong, East-only or hanchan, five CPU levels from Easy to Miai
+- **Play**: four-player and three-player mahjong, East-only or hanchan, five CPU levels: Easy, Normal, Hard, Miai A (goes for 1st) and Miai C (avoids last)
+- **Local play**: 2 to 4 people on the same Wi-Fi or tethering, with CPUs in empty seats. No server. Everyone needs the same version of the app
+- **Free rules**: play with chips, choose the number of red fives, wareme and more
 - **Review**: Miai's candidates and the loss for every move, plus a grade from S+ to E for each game
 - **Mistake drill**: re-solve only the moves you got wrong
 - **Report**: match rate, mistake rate, weak spots by situation, and change over time
@@ -25,7 +27,7 @@ The app has an illustrated guide: press "How to use" on the home screen.
 
 ## Rules
 
-Standard games are based on Mahjong Soul. The one difference is that 4 han 30 fu and 3 han 60 fu count as mangan (kiriage mangan).
+Standard (ranked-style) games are based on Mahjong Soul. The one difference is that 4 han 30 fu and 3 han 60 fu count as mangan (kiriage mangan).
 
 In games played under Special Rules, you can remove red fives, ippatsu or ura dora, change the value of any yaku, or make your own. You can also change about 20 scoring and flow settings: starting points, uma and oka, noten payments, busting, dealer repeats, minimum han, wareme, yakitori and more (set separately for four and three players).
 
