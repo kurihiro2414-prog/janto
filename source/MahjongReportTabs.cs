@@ -19,6 +19,7 @@ Display of Attribution Information is not required in Larger Works which are def
 combines Covered Code or portions thereof with code not governed by the terms of the CPAL.
 
 2026-12-28  Miai Scouter の集計・検討・ドリルを、Unity（C#）用に書き直したもの
+2027-01-01  一覧のリーチの書き方を、宣言牌のない形に保った
 */
 using System;
 using System.Collections.Generic;
@@ -492,7 +493,7 @@ public partial class MahjongGameManager
             ReportRow(-920f, 1840f, 258f - i * height, height, x, new[]
             {
                 f.game.played.ToString("MM/dd HH:mm") + "　" + f.game.RankText, RoundName(f.round.kyoku, f.game.Seats) + (f.round.honba > 0 ? " " + f.round.honba + "本" : ""), f.d.turn + "巡",
-                OptionMark(made), OptionMark(best), f.d.Loss.ToString("0.0"), (made.p * 100f).ToString("0.0") + " / " + (best.p * 100f).ToString("0") + "%",
+                made.type == "reach" ? "リーチ" : OptionMark(made), OptionMark(best), f.d.Loss.ToString("0.0"), (made.p * 100f).ToString("0.0") + " / " + (best.p * 100f).ToString("0") + "%",
                 f.d.Major ? (Lang.English ? "Blunder" : "大悪手") : f.d.Bad ? (Lang.English ? "Mistake" : "悪手") : f.d.Matched ? "一致" : "不一致", string.Join("・", tags)
             }, new[] { Color.white, Color.white, Color.white, Color.white, Color.white, judge, Color.white, judge, Faint }, 22, new Color(1f, 1f, 1f, 0.07f),
             () => OpenReviewed(f.game.file, f.d.round, f.d.step));

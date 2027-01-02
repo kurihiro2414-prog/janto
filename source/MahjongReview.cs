@@ -19,6 +19,8 @@ Display of Attribution Information is not required in Larger Works which are def
 combines Covered Code or portions thereof with code not governed by the terms of the CPAL.
 
 2026-12-28  Miai Scouter の集計・検討・ドリルを、Unity（C#）用に書き直したもの
+2027-01-01  候補の作り方を仮説検証でも使えるように分け、リーチの候補に宣言牌を入れた
+2027-01-01  リーチの宣言牌の表示、実際に切った牌の表示、解析し直し、AIの回答がある場面の印
 */
 using System;
 using System.Collections;
@@ -169,10 +171,12 @@ public static class Reviewer
         return MahjongRules.Waits(hand).Contains(k);
     }
 
-    // 本家と同じ数え方：リーチは宣言牌をまとめて1つの候補にし、宣言牌選びは別の判断として数える
-    private static void AddDecision(PaifuGame game, int index, int at, MiaiReply reply, ReviewData data, ReviewDecision d)
+    // 評価値1あたりのpt
+    internal static float Unit(MiaiReply reply, bool sanma, string bot) { return reply.temperature * MiaiEngine.PtPerUnit(sanma, bot); }
+
+    // 返事を候補にする（確率の高い順）。リーチは宣言牌をまとめて1つにする。仮説検証（Probe）でも使う
+    internal static List<ReviewOption> MainOptions(MiaiReply reply, float unit)
     {
-        float unit = reply.temperature * MiaiEngine.PtPerUnit(game.sanma, BotOf(data));
         var normal = reply.top_k.Where(o => o.mjai.type != "reach_dahai").ToList();
         var declare = reply.top_k.Where(o => o.mjai.type == "reach_dahai").ToList();
 
@@ -187,10 +191,32 @@ public static class Reviewer
                 sum += w;
                 mean += w * o.logit;
             }
-            var reach = new ReviewOption { type = "reach", p = declare.Sum(o => o.prob) };
+            // 宣言牌は、候補の中で一番評価が高いもの
+            string pai = declare.First(o => o.logit >= top).mjai.pai ?? "";
+            var reach = new ReviewOption { type = "reach", pai = pai, p = declare.Sum(o => o.prob) };
             worth.Add(new KeyValuePair<ReviewOption, float>(reach, unit * mean / sum));
         }
-        SetOptions(d, worth);
+        return Sorted(worth);
+    }
+
+    // 宣言牌選びの候補
+    internal static List<ReviewOption> DeclareOptions(MiaiReply reply, float unit)
+    {
+        var declare = reply.top_k.Where(o => o.mjai.type == "reach_dahai").ToList();
+        float all = declare.Sum(o => o.prob);
+        return Sorted(declare.Select(o =>
+        {
+            ReviewOption option = ToOption(o, "reach_dahai");
+            option.p = all > 0f ? o.prob / all : 0f;
+            return new KeyValuePair<ReviewOption, float>(option, unit * o.logit);
+        }).ToList());
+    }
+
+    // 本家と同じ数え方：リーチは宣言牌をまとめて1つの候補にし、宣言牌選びは別の判断として数える
+    private static void AddDecision(PaifuGame game, int index, int at, MiaiReply reply, ReviewData data, ReviewDecision d)
+    {
+        float unit = Unit(reply, game.sanma, BotOf(data));
+        d.options.AddRange(MainOptions(reply, unit));
 
         List<PaifuEvent> events = game.rounds[index].events;
         PaifuEvent scene = events[at];
@@ -209,15 +235,9 @@ public static class Reviewer
                : own ? 0 : 2;
         if (d.options.Count > 1) data.decisions.Add(d);
 
-        if (!reached || declare.Count < 2) return;
+        if (!reached || reply.top_k.Count(o => o.mjai.type == "reach_dahai") < 2) return;
         var pick = new ReviewDecision { round = d.round, step = d.step, turn = d.turn, kind = 0, state = d.state, threats = d.threats };
-        float all = declare.Sum(o => o.prob);
-        SetOptions(pick, declare.Select(o =>
-        {
-            ReviewOption option = ToOption(o, "reach_dahai");
-            option.p = all > 0f ? o.prob / all : 0f;
-            return new KeyValuePair<ReviewOption, float>(option, unit * o.logit);
-        }).ToList());
+        pick.options.AddRange(DeclareOptions(reply, unit));
         pick.played = FindDiscard(pick.options, next, scene, game.red);
         data.decisions.Add(pick);
     }
@@ -231,14 +251,12 @@ public static class Reviewer
         };
     }
 
-    private static void SetOptions(ReviewDecision d, List<KeyValuePair<ReviewOption, float>> worth)
+    // 確率の高い順に並べて、一番の候補と比べた損を入れる
+    private static List<ReviewOption> Sorted(List<KeyValuePair<ReviewOption, float>> worth)
     {
         var order = worth.OrderByDescending(o => o.Key.p).ToList();
-        foreach (var o in order)
-        {
-            o.Key.loss = Mathf.Min(0f, o.Value - order[0].Value);
-            d.options.Add(o.Key);
-        }
+        foreach (var o in order) o.Key.loss = Mathf.Min(0f, o.Value - order[0].Value);
+        return order.Select(o => o.Key).ToList();
     }
 
     private static int FindDiscard(List<ReviewOption> options, PaifuEvent e, PaifuEvent scene, bool red)
@@ -355,6 +373,7 @@ public partial class MahjongGameManager
     {
         if (reviewRunning) return;
         reviewRunning = true;
+        bool saved = false;
         try
         {
             while (reviewQueue.Count > 0 && !reviewStop)
@@ -398,6 +417,8 @@ public partial class MahjongGameManager
                     Directory.CreateDirectory(Path.GetDirectoryName(ReviewPath(file, bot)));
                     File.WriteAllText(ReviewPath(file, bot), JsonUtility.ToJson(data));
                     reviewCache[ReviewPath(file, bot)] = data;
+                    scoutCache.Remove(file); // 解析し直したときは、レポートも読み直す
+                    saved = true;
                 }
                 reviewQueue.RemoveAt(0);
             }
@@ -408,7 +429,12 @@ public partial class MahjongGameManager
             Debug.LogWarning(reviewError);
             reviewQueue.Clear();
         }
-        finally { reviewRunning = false; reviewProgress = ""; }
+        finally
+        {
+            reviewRunning = false;
+            reviewProgress = "";
+            if (saved) RequestSync();
+        }
     }
 
     private static string Percent(float part, float whole) { return whole <= 0f ? "-" : (100f * part / whole).ToString("0.0") + "%"; }
@@ -476,7 +502,7 @@ public partial class MahjongGameManager
         {
             case "dahai": return PaiMark(o.pai);
             case "reach_dahai": return "宣言 " + PaiMark(o.pai);
-            case "reach": return "リーチ";
+            case "reach": return o.pai == "" ? "リーチ" : "リーチ " + PaiMark(o.pai);
             case "hora": return "和了";
             case "none": return "見送り";
             case "ryukyoku": return "九種九牌";
@@ -486,6 +512,16 @@ public partial class MahjongGameManager
             case "ankan": return "カン " + PaiMark(o.used.Split(' ')[0]);
             default: return "カン " + PaiMark(o.pai);
         }
+    }
+
+    // 自分が選んだ手。リーチは、Miaiの宣言牌ではなく実際に切った牌にする
+    private static ReviewOption Made(PaifuRound round, ReviewDecision d)
+    {
+        ReviewOption o = d.options[d.played];
+        if (o.type != "reach" || d.step >= round.events.Count) return o;
+        PaifuEvent next = round.events[d.step];
+        if (next.seat != 0 || next.type != "discard") return o;
+        return new ReviewOption { type = o.type, pai = MjaiFeeder.Tile(next.tile, MahjongRules.redFives), p = o.p, loss = o.loss };
     }
 
     // 狭い一覧用に「8p→1m」の形にする。鳴きの牌は、鳴き方だけが違うときに出す
@@ -505,7 +541,8 @@ public partial class MahjongGameManager
             case "pon": return sameType ? string.Join("", o.used.Split(' ').Select(PaiMark)) : "ポン";
             case "ryukyoku": return "九種";
             case "kita": return "北抜";
-            case "dahai": case "reach": case "hora": case "none": return OptionMark(o);
+            case "reach": return "リーチ"; // 一覧は幅がないので、宣言牌は出さない
+            case "dahai": case "hora": case "none": return OptionMark(o);
             default: return sameType ? PaiMark(o.type == "ankan" ? o.used.Split(' ')[0] : o.pai) : "カン";
         }
     }
@@ -642,7 +679,7 @@ public partial class MahjongGameManager
                 Image row = MenuButton(content, "", new Vector2(0f, y - BadStep / 2f), new Vector2(196f, 39f), current ? MenuOrange : MenuGray, () => { replayRound = d.round; ShowStep(d.step); });
                 row.raycastPadding = new Vector4(0f, 0f, 0f, 0f);
                 Color color = current ? Color.white : d.Major ? MajorColor : BadColor;
-                Rich(row.transform, new Vector2(-91f, 0f), d.turn + "巡", 16, Color.white, TextAnchor.MiddleLeft);
+                Rich(row.transform, new Vector2(-91f, 0f), d.turn + "巡", 16, NoteOf(replayFile, replayBot, d) != null ? HomeGold : Color.white, TextAnchor.MiddleLeft);
                 // 実際に選んだもの → Miaiのおすすめ
                 Rich(row.transform, new Vector2(-50f, 0f), ChangeMark(d), 16, color, TextAnchor.MiddleLeft);
                 Rich(row.transform, new Vector2(92f, 0f), LossText(-d.Loss), 17, color, TextAnchor.MiddleRight);
@@ -700,15 +737,18 @@ public partial class MahjongGameManager
         bool waiting = replayFile != null && reviewQueue.Contains(ReviewKey(replayFile, bot));
         Color color = top ? TopColor : SafeColor;
         if (replayReview != null && !shown) color = Color.Lerp(color, new Color(0.16f, 0.16f, 0.18f, 1f), 0.6f);
-        string label = waiting ? "解析中…" : top ? "Aで解析" : "Cで解析";
+        string label = waiting ? "解析中…" : shown && NoDeclareTile(replayReview) ? "解析し直す" : top ? "Aで解析" : "Cで解析";
         MenuButton(parent, label, position, size, color, () => PickBot(bot)).GetComponentInChildren<Text>().fontSize = fontSize;
     }
 
-    // 結果があればそちらに切り替え、なければ解析する
+    // 前の検討結果には、リーチの宣言牌がない
+    private static bool NoDeclareTile(ReviewData data) { return data.decisions.Any(d => d.options.Any(o => o.type == "reach" && o.pai == "")); }
+
+    // 結果があればそちらに切り替え、なければ解析する。見ている方に宣言牌がなければ解析し直す（終わるまでは前の結果）
     private void PickBot(string bot)
     {
         ReviewData data = LoadReview(replayFile, bot);
-        if (data != null)
+        if (data != null && !(replayBot == bot && replayReview != null && NoDeclareTile(replayReview)))
         {
             replayBot = bot;
             wantedBot = null;
@@ -768,7 +808,7 @@ public partial class MahjongGameManager
         ReviewOption best = d.options[0];
         string line = "Miai " + OptionMark(best) + "（" + (best.p * 100f).ToString("0.0") + "%）";
         if (!d.Judged) return line;
-        ReviewOption made = d.options[d.played];
+        ReviewOption made = Made(replayGame.rounds[replayRound], d);
         return line + "　実際 " + OptionMark(made) + "（" + (made.p * 100f).ToString("0.0") + "%" + (d.played == 0 ? "" : "・" + LossText(made.loss) + "pt") + "）" +
             (d.Major ? (Lang.English ? "　Blunder" : "　大悪手") : d.Bad ? (Lang.English ? "　Mistake" : "　悪手") : d.Matched ? "　一致" : "");
     }

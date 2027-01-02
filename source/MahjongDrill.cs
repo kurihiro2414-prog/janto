@@ -19,6 +19,8 @@ Display of Attribution Information is not required in Larger Works which are def
 combines Covered Code or portions thereof with code not governed by the terms of the CPAL.
 
 2026-12-28  Miai Scouter の集計・検討・ドリルを、Unity（C#）用に書き直したもの
+2027-01-01  答えたあとの「AIに聞く」、答える前のボタンに宣言牌を出さない、実際に切った牌の表示
+2027-01-02  Googleドライブ同期のための更新時刻
 */
 using System;
 using System.Collections;
@@ -35,6 +37,7 @@ public class DrillItem
     public string key;  // 牌譜のファイル名|局|手順|判断の種類
     public int stage;   // 続けて正解した回数。4で卒業。-1なら「もう出さない」
     public string due;  // 次に出す日（yyyy-MM-dd）
+    public string updated = ""; // 最後に更新した時刻（UTC）。前の版の記録は空で、一番古い扱い
 }
 
 [Serializable]
@@ -50,6 +53,9 @@ public partial class MahjongGameManager
 
     private DrillBook drillBook;
     private RectTransform drillPanel;
+    private DrillQuestion drillAsked; // 答えたあと、「AIに聞く」の相手になる問題
+    private int drillPicked;
+    private List<DrillQuestion> drillQueue; // 解いている間の問題（同期で書きかえないように）
 
     private class DrillQuestion
     {
@@ -236,6 +242,7 @@ public partial class MahjongGameManager
 
     private void EndDrill(List<DrillResult> results)
     {
+        EndDrillAsk();
         replaying = false;
         replayOpen = true;
         clickableTiles = null;
@@ -250,6 +257,7 @@ public partial class MahjongGameManager
     {
         var questions = new List<DrillQuestion>(first); // 間違えた問題は最後に足す
         var results = new List<DrillResult>();
+        drillQueue = questions;
         for (int n = 0; n < questions.Count; n++)
         {
             DrillQuestion q = questions[n];
@@ -273,7 +281,8 @@ public partial class MahjongGameManager
                 ReviewOption o = d.options[i];
                 if (o.type != "dahai" && o.type != "reach_dahai")
                 {
-                    options.Add(new Option(OptionMark(o), new Choice { type = "answer", tile = i }));
+                    // 答える前は宣言牌を出さない（答えが分かってしまう）
+                    options.Add(new Option(o.type == "reach" ? "リーチ" : OptionMark(o), new Choice { type = "answer", tile = i }));
                     continue;
                 }
                 foreach (int t in me.All())
@@ -295,7 +304,7 @@ public partial class MahjongGameManager
             }
             if (!ok) questions.Add(q);
 
-            ReviewOption best = d.options[0], chosen = d.options[picked], past = d.options[d.played];
+            ReviewOption best = d.options[0], chosen = d.options[picked], past = Made(round, d);
             RenderAll();
             string shape = DiscardNote(round, d.step, best);
             string mine = picked == 0 ? "" : DiscardNote(round, d.step, chosen);
@@ -304,8 +313,10 @@ public partial class MahjongGameManager
                           "\nMiai " + OptionMark(best) + "（" + (best.p * 100f).ToString("0.0") + "%）" + shape +
                           "\n対局のとき " + OptionMark(past) + "（" + LossText(past.loss) + "pt）" + (picked == d.played ? "　実戦と同じ選択です" : ""));
             RectTransform side = SideGroup(drillPanel, new Vector2(850f, 260f), 60f);
+            if (!Touch) side.anchoredPosition = new Vector2(0f, -50f); // 右上の「終了」とAIのアイコンを空ける
             Box(side, new Vector2(850f, 260f), new Vector2(204f, 460f), new Color(0f, 0f, 0f, 0.5f));
             DrawOptions(side, d, new Vector2(850f, 460f), 9);
+            BeginDrillAsk(q, game, picked);
 
             clickableTiles = null;
             yield return WaitChoice(new List<Option>
@@ -313,6 +324,7 @@ public partial class MahjongGameManager
                 new Option("もう出さない", new Choice { type = "hide" }),
                 new Option("次へ", new Choice { type = "next" })
             });
+            EndDrillAsk();
             if (choice.type == "hide")
             {
                 HideQuestion(q.key);
@@ -321,6 +333,35 @@ public partial class MahjongGameManager
             if (choice.type == "quit") break;
         }
         EndDrill(results);
+    }
+
+    // 答えたあとは、その場面を牌譜で開いているのと同じようにして「AIに聞く」を出す
+    private void BeginDrillAsk(DrillQuestion q, PaifuGame game, int picked)
+    {
+        ReviewData review = LoadReview(q.file);
+        if (review == null) return;
+        replayGame = game;
+        replayFile = q.file;
+        replayReview = review;
+        replayBot = MiaiEngine.Bot;
+        replayRound = q.decision.round;
+        replayStep = q.decision.step;
+        drillAsked = q;
+        drillPicked = picked;
+        askNote.text = "";
+        RefreshAsk();
+    }
+
+    private void EndDrillAsk()
+    {
+        if (drillAsked == null) return;
+        CloseAnswers();
+        drillAsked = null;
+        replayGame = null;
+        replayFile = null;
+        replayReview = null;
+        askNote.text = "";
+        askBar.gameObject.SetActive(false);
     }
 
     // 切ったあとの手の形と、リーチに対して安全か
@@ -342,7 +383,7 @@ public partial class MahjongGameManager
     }
 
     // seat に通っている牌（自分で切った牌と、リーチのあとに切られた牌）
-    private static HashSet<int> SafeKinds(PaifuRound round, int step, int seat)
+    internal static HashSet<int> SafeKinds(PaifuRound round, int step, int seat)
     {
         var safe = new HashSet<int>();
         bool reached = false;
@@ -365,6 +406,7 @@ public partial class MahjongGameManager
         }
         item.stage = -1;
         item.due = "";
+        item.updated = Stamp.Next(item.updated);
         SaveDrill();
     }
 
@@ -393,6 +435,7 @@ public partial class MahjongGameManager
         item.stage = ok ? Mathf.Max(0, item.stage) + 1 : 0;
         int days = item.stage == 0 ? 1 : DrillDays[Mathf.Min(item.stage - 1, DrillDays.Length - 1)];
         item.due = DateTime.Now.AddDays(days).ToString("yyyy-MM-dd");
+        item.updated = Stamp.Next(item.updated);
         SaveDrill();
     }
 }
