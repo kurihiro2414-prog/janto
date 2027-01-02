@@ -4,13 +4,15 @@
 
 Play, review, and re-solve your mistakes. **A riichi mahjong game that does it all on your phone** (Android, free, no ads).
 
-Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game right inside the app. Both play and review work offline (it only goes online to check for a new version, and you can turn that off; local play talks to devices on the same network). The app follows your phone's language; you can switch between Japanese and English in Settings > General. Voices are in Japanese only.
+Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game right inside the app. Both play and review work offline (it only goes online to check for a new version, which you can turn off, and to sync through your own Google Drive if you turn that on; local play talks to devices on the same network). The app follows your phone's language; you can switch between Japanese and English in Settings > General. Voices are in Japanese only.
 
 | Move-by-move review | Replays and grades |
 |---|---|
 | ![](images/en_review4.jpg) | ![](images/en_review3.jpg) |
 | **Report** | **Make your own yaku** |
 | ![](images/en_report1.jpg) | ![](images/en_yaku4.jpg) |
+| **Check the "why"** | |
+| ![](images/en_ask5.jpg) | |
 
 ## Features
 
@@ -18,9 +20,11 @@ Play against the mahjong AI [Miai](https://riichi.miai.moe/) and review the game
 - **Local play**: 2 to 4 people on the same Wi-Fi or tethering, with CPUs in empty seats. No server. Everyone needs the same version of the app
 - **Free rules**: play with chips, choose the number of red fives, wareme and more
 - **Review**: Miai's candidates and the loss for every move, plus a grade from S+ to E for each game
-- **Mistake drill**: re-solve only the moves you got wrong
+- **Mistake drill**: re-solve only the moves you got wrong. After answering, you can ask an AI about that move
 - **Report**: match rate, mistake rate, weak spots by situation, and change over time
-- **Ask AI**: hand a move to the Claude, Gemini or ChatGPT app as text and get an explanation. You can also ask about every mistake in a game at once (about 2 minutes for 20 moves, so if you don't want to wait, look through your mistakes and ask only about the one you don't understand)
+- **Ask AI**: hand a move to the Claude, Gemini or ChatGPT app as text and get an explanation. You can also ask about every mistake in a game at once (about 2 minutes for 20 moves, so if you don't want to wait, look through your mistakes and ask only about the one you don't understand). Paste the answer back to keep it with each move
+- **Check the "why"**: the AI suggests a reason, and Miai tests it. Recalculate the move with the AI's "what if" conditions, such as a worse wait or a different dora, and see whether the best move changes. You can also change the scores and the round yourself, with or without an AI
+- **Sync between devices** (optional, off by default): keep your games, reviews, AI answers and drill results in step across your phones and tablets through your own Google Drive. No developer server is involved
 - **Yaku rules**: change the value of any yaku, or make your own
 
 The app has an illustrated guide: press "How to use" on the home screen.
@@ -41,11 +45,12 @@ When a new version is out, a notice appears on the home screen. Tap it to open t
 For 64-bit phones and tablets with Android 8 or later. There is no iPhone version.
 Extra steps may be needed once Google's developer verification starts.
 
-Your games are stored only on your phone. Before changing phones, export them from Settings > Data / Licenses.
+Your games are stored on your phone. If you turn on Google Drive sync in Settings > Data, they are also kept in an area of your own Google Drive that only Janto uses. Yaku rules and settings are not synced, so export them from Settings > Data before changing phones.
 
 ## Terms
 
 - This is a hobby project with no warranty. You are free to share screenshots and videos.
+- The developer does not collect your information. See the [privacy policy](PRIVACY.md).
 - **You may not extract the audio files in the app and use them for anything other than this game.** Everyone who uses the app must follow this rule.
 - Janto is unofficial. It is not affiliated with the author of Miai, other mahjong games, or any AI company.
 - Please don't use it to get move advice during live games elsewhere.
